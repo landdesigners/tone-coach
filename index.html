@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sìshēng Tone Coach</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tone Coach">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f5f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121514" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Serif+SC:wght@500;700&display=swap">
 <style>
@@ -31,7 +40,7 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-ui);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
 .wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:max(20px,calc(env(safe-area-inset-top,0px) + 8px))}
 .brand{display:flex;align-items:baseline;gap:10px}
 .brand b{font:700 28px/1 var(--f-han);letter-spacing:.04em}
 .brand span{color:var(--muted);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
@@ -187,6 +196,11 @@ select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background
   <!-- Setup -->
   <section id="set" class="panel" hidden>
     <div class="settings">
+      <h2>Install as an app</h2>
+      <div id="installBox">
+        <p class="hint" id="installText" style="margin:0">Add Tone Coach to your home screen. It opens full-screen with its own icon and works offline, except the word check.</p>
+        <div class="row" style="margin-top:10px"><button class="btn" id="installBtn" hidden>Install Tone Coach</button></div>
+      </div>
       <h2>Your pitch range</h2>
       <p class="hint" style="margin-top:-6px">Tones are judged relative to your own voice. Calibrate once: press the button, then read <b>mā má mǎ mà</b> slowly and clearly.</p>
       <div class="row">
@@ -617,6 +631,23 @@ $("calib").onclick=async()=>{
   if(hi/lo<1.45){const c=Math.sqrt(lo*hi);lo=c/1.25;hi=c*1.25;}
   ST.cal=[lo,hi]; ST.preset="cal"; $("preset").value="cal"; save(); calText();
 };
+
+/* ---------- Install + offline ---------- */
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+let installEvt=null;
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function installUI(){
+  const t=$("installText"), b=$("installBtn");
+  if(standalone){t.textContent="Installed. You're using Tone Coach as an app. It works offline, except the word check.";b.hidden=true;return;}
+  if(installEvt){b.hidden=false;return;}
+  if(isIOS) t.textContent="On iPhone or iPad: open this page in Safari, tap Share, then Add to Home Screen. It opens full-screen with its own icon and works offline, except the word check.";
+  else t.textContent="In Chrome on Android, tap ⋮ then Add to Home screen (or Install app). On a computer, use the install icon in the address bar. It works offline, except the word check.";
+}
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;installUI();});
+addEventListener("appinstalled",()=>{installEvt=null;$("installBtn").hidden=true;$("installText").textContent="Installed. Open Tone Coach from your home screen.";});
+$("installBtn").onclick=async()=>{ if(!installEvt)return; installEvt.prompt(); await installEvt.userChoice.catch(()=>{}); installEvt=null; $("installBtn").hidden=true; };
+installUI();
 
 /* ---------- Tabs + keys ---------- */
 function setTab(t){
