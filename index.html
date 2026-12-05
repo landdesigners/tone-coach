@@ -66,6 +66,9 @@ canvas{display:block;width:100%;height:240px;border-radius:10px;background:var(-
 .sw{width:18px;height:6px;border-radius:3px;display:inline-block}
 .status{font-size:13px;color:var(--muted);min-height:20px;margin-top:10px}
 .status.err{color:var(--bad)}
+.wordcheck{margin-top:14px;padding:10px 14px;border-radius:10px;background:var(--soft);font-size:14px;display:flex;gap:10px;align-items:baseline}
+.wordcheck b{font:500 13px var(--f-mono);flex:none}
+.wordcheck.ok b{color:var(--good)}.wordcheck.close b{color:var(--ok)}.wordcheck.miss b{color:var(--bad)}.wordcheck.none b,.wordcheck.wait b{color:var(--muted)}
 .results{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
 .res{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;gap:14px;align-items:flex-start}
 .score{font:500 30px/1 var(--f-mono);font-variant-numeric:tabular-nums;min-width:54px}
@@ -138,6 +141,7 @@ select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background
       </div>
     </div>
     <div class="status" id="status">Press Record, say the syllable once, then pause. Recording stops on its own.</div>
+    <div class="wordcheck" id="wordcheck" hidden><b id="wcTag"></b><span id="wcText"></span></div>
     <div class="results" id="results"></div>
     <div class="filters" id="filters">Practise tones:
       <button class="tog c1" data-t="1" aria-pressed="true">1 ˉ</button>
@@ -194,6 +198,10 @@ select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background
         <button class="btn" id="calib">Calibrate with mā má mǎ mà</button>
       </div>
       <div class="status" id="calStatus"></div>
+      <h2>Word check</h2>
+      <label class="row" for="asr"><input type="checkbox" id="asr"> Check which word I said, using speech recognition</label>
+      <p class="hint" style="margin-top:-6px">If your tone is off, Chinese speech recognition often hears a different word, such as 骂 <i>mà</i> “scold” instead of 马 <i>mǎ</i> “horse”. This uses your browser's speech service, so <b>your recording is sent to Google (Chrome) or Apple (Safari)</b> while it's on. Pitch scoring always stays on your device. Firefox doesn't support it.</p>
+      <div class="status" id="asrStatus"></div>
       <h2>Model voice</h2>
       <div class="row">
         <label for="rate">Speed</label>
@@ -250,7 +258,7 @@ const FMIN=65, FMAX=500;
 
 /* ---------- Storage ---------- */
 const KEY="sisheng.v1";
-const defaults=()=>({preset:"low",cal:null,rate:0.75,filter:[1,2,3,4],
+const defaults=()=>({preset:"low",cal:null,rate:0.75,filter:[1,2,3,4],asr:true,
   speak:{1:[],2:[],3:[],4:[]},conf:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],ear:{1:[],2:[],3:[],4:[]}});
 let ST=defaults();
 try{const raw=localStorage.getItem(KEY); if(raw) ST=Object.assign(defaults(),JSON.parse(raw));}catch(e){}
@@ -432,6 +440,50 @@ function pickVoice(){const vs=speechSynthesis.getVoices();zhVoice=vs.find(v=>/zh
 if("speechSynthesis" in window){speechSynthesis.onvoiceschanged=pickVoice;pickVoice();}
 function speak(text){ if(!("speechSynthesis" in window))return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang="zh-CN"; if(zhVoice)u.voice=zhVoice; u.rate=ST.rate; speechSynthesis.speak(u); }
 
+/* ---------- Word check (browser speech recognition) ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const LEX={}; [...SYL,...WORDS].forEach(it=>{LEX[it.han.join("")]={py:it.py.join(" "),tones:it.tones};});
+const ALIAS={"八":["8"],"十":["10"],"七":["7"],"五":["5"],"亿":["1亿","一亿"]};
+function startASR(){
+  if(!SR||!ST.asr) return null;
+  const job={alts:[],error:null,done:false};
+  job.promise=new Promise(res=>{job.finish=()=>{if(!job.done){job.done=true;res(job);}};});
+  let r;
+  try{
+    r=new SR(); r.lang="zh-CN"; r.interimResults=false; r.maxAlternatives=5; r.continuous=false;
+    r.onresult=e=>{for(const result of e.results)for(const alt of result)job.alts.push(alt.transcript);};
+    r.onerror=e=>{job.error=e.error;};
+    r.onend=()=>job.finish();
+    r.start();
+  }catch(e){job.error="start";job.finish();}
+  job.stop=()=>{try{r&&r.stop();}catch(e){} setTimeout(job.finish,3000);};
+  return job;
+}
+function checkWord(job,it){
+  const strip=s=>s.replace(/[\s。，,.!！?？、]/g,"");
+  const target=it.han.join(""), accept=[target,...(ALIAS[target]||[])];
+  const alts=job.alts.map(strip).filter(Boolean);
+  if(!alts.length) return {state:"none",error:job.error};
+  const hit=a=>accept.some(t=>a===t||a.includes(t));
+  if(hit(alts[0])) return {state:"ok",target};
+  if(alts.some(hit)) return {state:"close",target,heard:alts[0],info:LEX[alts[0]]};
+  return {state:"miss",target,heard:alts[0],info:LEX[alts[0]]};
+}
+function showWordCheck(r){
+  const box=$("wordcheck"); box.hidden=false;
+  const tag={wait:"…",ok:"✓ word",close:"≈ word",miss:"✗ word",none:"– word"}[r.state];
+  box.className="wordcheck "+r.state; $("wcTag").textContent=tag;
+  const desc=r.info?`${r.heard} (${r.info.py}, tone${r.info.tones.length>1?"s "+r.info.tones.join("+"):" "+r.info.tones[0]})`:`“${r.heard}”`;
+  let t;
+  if(r.state==="wait") t="Checking which word the recogniser heard…";
+  else if(r.state==="ok") t=`Recognised as ${r.target}. The word came through clearly.`;
+  else if(r.state==="close") t=`Recognised as ${desc} first, with ${r.target} only as a backup guess. Your tone is close but ambiguous.`;
+  else if(r.state==="miss") t=`Recognised as ${desc} instead of ${r.target}.`+(r.info?" Your tone changed the word.":" Single syllables are hard for recognisers, so treat this as a hint.");
+  else t={"not-allowed":"Speech recognition was blocked. Allow it for this site, or turn the word check off in Setup.","service-not-allowed":"Speech recognition was blocked. Allow it for this site, or turn the word check off in Setup.","network":"The word check needs an internet connection.","audio-capture":"The word check couldn't use the microphone alongside pitch tracking on this device. Turn it off in Setup if this keeps happening."}[r.error]
+    ||"The recogniser didn't catch a word. Single syllables are hard for it; words work better.";
+  $("wcText").textContent=t;
+}
+
 /* ---------- Practice ---------- */
 let mode="syl", item=null;
 function avgScore(t){const a=ST.speak[t].slice(-20);return a.length?mean(a):50;}
@@ -452,7 +504,7 @@ function showItem(){
   tg.forEach((t,i)=>{const c=document.createElement("span");c.className="chip c"+String(t)[0];
     c.textContent=t==="3h"?"3 → half-3 (21)":(item.tones[i]!==t?`${item.tones[i]} → ${t} (sandhi)`:`tone ${t}`);$("chips").appendChild(c);});
   $("lgTarget").style.background=toneColor(tg[0]);
-  $("results").innerHTML="";
+  $("results").innerHTML=""; $("wordcheck").hidden=true;
   $("status").className="status";
   $("status").textContent=item.tones.length>1?"Say the whole word once, then pause.":"Press Record, say the syllable once, then pause. Recording stops on its own.";
   drawChart({targets:tg});
@@ -462,10 +514,12 @@ async function doRecord(){
   const st=$("status"); st.className="status";
   try{await ensureMic();}catch(e){st.className="status err";st.textContent=e.name==="NotAllowedError"?"Microphone access was blocked. Allow it in the browser's address bar, then try again.":(e.message||String(e));return;}
   speechSynthesis.cancel();
+  const it=item, asr=startASR(); $("wordcheck").hidden=true;
   MIC.busy=true; $("rec").classList.add("on"); $("recLabel").textContent="Stop"; st.textContent="Listening…";
   const tg=surfaceTargets(item.tones), maxMs=item.tones.length>1?4000:3000;
   const {frames,started}=await record({maxMs,silenceMs:550,onFrame:fr=>drawChart({targets:tg,frames:fr,tmax:maxMs})});
   MIC.busy=false; $("rec").classList.remove("on"); $("recLabel").textContent="Record";
+  if(asr){ asr.stop(); if(started){ showWordCheck({state:"wait"}); asr.promise.then(j=>{ if(item===it) showWordCheck(checkWord(j,it)); }); } }
   if(!started){st.className="status err";st.textContent="No voice detected. Move closer to the mic or speak a little louder.";drawChart({targets:tg});return;}
   const fr=clean(frames); if(!fr){st.className="status err";st.textContent="Couldn't find a clear pitch. Try again, holding the vowel a bit longer.";return;}
   const segs=segment(fr,tg.length), out=[], spans=[];
@@ -547,6 +601,9 @@ $("preset").value=ST.preset; $("rate").value=ST.rate; $("rateVal").textContent=S
 function calText(){const [lo,hi]=range();$("calStatus").textContent=`Current range: ${Math.round(lo)}–${Math.round(hi)} Hz`+(ST.cal?` · calibrated range ${Math.round(ST.cal[0])}–${Math.round(ST.cal[1])} Hz saved`:"");}
 calText();
 $("preset").onchange=e=>{ if(e.target.value==="cal"&&!ST.cal){e.target.value=ST.preset;$("calStatus").textContent="Calibrate first, then this option is used automatically.";return;} ST.preset=e.target.value;save();calText(); };
+$("asr").checked=!!ST.asr;
+$("asrStatus").textContent=SR?"":"This browser has no speech recognition, so the word check is skipped. Use Chrome, Edge or Safari for it.";
+$("asr").onchange=e=>{ST.asr=e.target.checked;save();};
 $("rate").oninput=e=>{ST.rate=+e.target.value;$("rateVal").textContent=ST.rate+"×";save();};
 $("calib").onclick=async()=>{
   const s=$("calStatus"); if(MIC.busy){MIC.stop=true;return;}
