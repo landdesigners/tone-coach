@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sìshēng Tone Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Serif+SC:wght@500;700&display=swap">
+<style>
+/* Layout: one practice column; the Chao five-level pitch chart is the centrepiece, tone colours are the only accents. */
+:root{
+  --bg:#f5f6f4; --surface:#ffffff; --ink:#1b1f1d; --muted:#626b66; --line:#dde1de; --soft:#eceeec;
+  --t1:#c8372f; --t2:#c97a12; --t3:#23895a; --t4:#2f5fc4; --you:#1b1f1d;
+  --good:#23895a; --ok:#c97a12; --bad:#c8372f;
+  --f-han:"Noto Serif SC","Songti SC","STSong",serif;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121514; --surface:#1a1e1c; --ink:#e8ebe9; --muted:#97a19b; --line:#2c322f; --soft:#222825;
+  --t1:#ef6a5f; --t2:#e9a23b; --t3:#4cc28a; --t4:#6f98f0; --you:#e8ebe9;
+  --good:#4cc28a; --ok:#e9a23b; --bad:#ef6a5f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121514; --surface:#1a1e1c; --ink:#e8ebe9; --muted:#97a19b; --line:#2c322f; --soft:#222825;
+  --t1:#ef6a5f; --t2:#e9a23b; --t3:#4cc28a; --t4:#6f98f0; --you:#e8ebe9;
+  --good:#4cc28a; --ok:#e9a23b; --bad:#ef6a5f; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-ui);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:20px}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand b{font:700 28px/1 var(--f-han);letter-spacing:.04em}
+.brand span{color:var(--muted);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+nav{display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:10px;flex-wrap:wrap}
+nav button{border:0;background:transparent;color:var(--muted);font:500 14px var(--f-ui);padding:7px 12px;border-radius:7px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.08)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--t4);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+.prompt{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
+.han{font:700 clamp(56px,14vw,88px)/1.05 var(--f-han);letter-spacing:.06em}
+.han i{font-style:normal}
+.py{font:500 26px/1.2 var(--f-ui);display:flex;gap:10px;flex-wrap:wrap}
+.meaning{color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 12px var(--f-mono);padding:3px 8px;border-radius:999px;border:1px solid currentColor}
+.c1{color:var(--t1)}.c2{color:var(--t2)}.c3{color:var(--t3)}.c4{color:var(--t4)}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 14px var(--f-ui);padding:10px 16px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:var(--soft)}
+.btn kbd{font:11px var(--f-mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.rec{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:12px 22px;font-size:15px}
+.rec:hover{background:var(--ink);opacity:.9}
+.rec .dot{width:10px;height:10px;border-radius:50%;background:var(--t1)}
+.rec.on .dot{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.rec.on .dot{animation:none}}
+.chart{position:relative;margin-top:18px}
+canvas{display:block;width:100%;height:240px;border-radius:10px;background:var(--soft)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:18px;height:6px;border-radius:3px;display:inline-block}
+.status{font-size:13px;color:var(--muted);min-height:20px;margin-top:10px}
+.status.err{color:var(--bad)}
+.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.res{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;gap:14px;align-items:flex-start}
+.score{font:500 30px/1 var(--f-mono);font-variant-numeric:tabular-nums;min-width:54px}
+.score small{display:block;font:11px var(--f-ui);color:var(--muted);margin-top:4px;letter-spacing:.04em;text-transform:uppercase}
+.res p{margin:0;font-size:14px}
+.res .heard{font-size:12px;color:var(--muted);margin-bottom:4px}
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.tog{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 10px;font:500 13px var(--f-ui);cursor:pointer;color:var(--muted)}
+.tog[aria-pressed="true"]{color:var(--surface);border-color:transparent}
+.tog.c1[aria-pressed="true"]{background:var(--t1)}.tog.c2[aria-pressed="true"]{background:var(--t2)}
+.tog.c3[aria-pressed="true"]{background:var(--t3)}.tog.c4[aria-pressed="true"]{background:var(--t4)}
+.eargrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}
+@media (max-width:520px){.eargrid{grid-template-columns:repeat(2,1fr)}}
+.earbtn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font:500 14px var(--f-ui);color:var(--ink)}
+.earbtn svg{width:64px;height:40px}
+.earbtn.right{border-color:var(--good);box-shadow:inset 0 0 0 2px var(--good)}
+.earbtn.wrong{border-color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
+h2{font:600 16px var(--f-ui);margin:0 0 12px}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:70px 1fr 90px;align-items:center;gap:10px;font-size:13px}
+.track{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.fill{height:100%;border-radius:5px}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;font:13px var(--f-mono);font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:center;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--muted)}
+.hint{color:var(--muted);font-size:13px;max-width:65ch}
+.settings{display:grid;gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,input[type=range]{font:14px var(--f-ui)}
+select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.stack{display:flex;flex-direction:column;gap:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><b>四声</b><span>Tone Coach</span></div>
+    <nav role="tablist" id="tabs">
+      <button role="tab" data-tab="syl" aria-selected="true">Syllables</button>
+      <button role="tab" data-tab="word" aria-selected="false">Words</button>
+      <button role="tab" data-tab="ear" aria-selected="false">Ear</button>
+      <button role="tab" data-tab="prog" aria-selected="false">Progress</button>
+      <button role="tab" data-tab="set" aria-selected="false">Setup</button>
+    </nav>
+  </header>
+
+  <!-- Speaking practice (syllables + words) -->
+  <section id="practice" class="panel">
+    <div class="prompt">
+      <div>
+        <div class="han" id="han"></div>
+        <div class="py" id="py"></div>
+        <div class="meaning" id="meaning"></div>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="listen">▶ Listen <kbd>L</kbd></button>
+      <button class="btn rec" id="rec"><span class="dot"></span><span id="recLabel">Record</span> <kbd style="color:inherit;border-color:currentColor;opacity:.6">Space</kbd></button>
+      <button class="btn" id="next">Next <kbd>N</kbd></button>
+    </div>
+    <div class="chart">
+      <canvas id="cv"></canvas>
+      <div class="legend">
+        <span><i class="sw" id="lgTarget"></i>Target contour</span>
+        <span><i class="sw" style="background:var(--you)"></i>Your pitch</span>
+        <span>Levels 1–5 = your own pitch range (Chao scale)</span>
+      </div>
+    </div>
+    <div class="status" id="status">Press Record, say the syllable once, then pause. Recording stops on its own.</div>
+    <div class="results" id="results"></div>
+    <div class="filters" id="filters">Practise tones:
+      <button class="tog c1" data-t="1" aria-pressed="true">1 ˉ</button>
+      <button class="tog c2" data-t="2" aria-pressed="true">2 ˊ</button>
+      <button class="tog c3" data-t="3" aria-pressed="true">3 ˇ</button>
+      <button class="tog c4" data-t="4" aria-pressed="true">4 ˋ</button>
+      <span style="margin-left:auto">Weaker tones come up more often.</span>
+    </div>
+  </section>
+
+  <!-- Ear training -->
+  <section id="ear" class="panel" hidden>
+    <h2>Which tone did you hear?</h2>
+    <p class="hint">Hearing tones clearly comes before saying them. Play the syllable, then pick its tone. Keys 1–4 answer, N moves on.</p>
+    <div class="controls">
+      <button class="btn rec" id="earPlay">▶ Play</button>
+      <button class="btn" id="earNext">Next <kbd>N</kbd></button>
+      <span class="hint" id="earScore"></span>
+    </div>
+    <div class="eargrid" id="earGrid"></div>
+    <div class="status" id="earReveal"></div>
+  </section>
+
+  <!-- Progress -->
+  <section id="prog" class="stack" hidden>
+    <div class="panel">
+      <h2>Speaking score by tone</h2>
+      <p class="hint" style="margin-top:-6px">Average of your last 20 attempts per tone.</p>
+      <div class="bars" id="speakBars"></div>
+    </div>
+    <div class="panel">
+      <h2>What your tones sounded like</h2>
+      <p class="hint" style="margin-top:-6px">Rows are the tone you aimed for; columns are the tone your contour matched best. The 2 ↔ 3 mix-up is the most common one for learners.</p>
+      <div class="tablewrap"><table id="confusion"></table></div>
+    </div>
+    <div class="panel">
+      <h2>Listening accuracy by tone</h2>
+      <div class="bars" id="earBars"></div>
+    </div>
+    <div class="row"><button class="btn" id="reset">Reset all progress</button><span class="hint" id="resetMsg"></span></div>
+  </section>
+
+  <!-- Setup -->
+  <section id="set" class="panel" hidden>
+    <div class="settings">
+      <h2>Your pitch range</h2>
+      <p class="hint" style="margin-top:-6px">Tones are judged relative to your own voice. Calibrate once: press the button, then read <b>mā má mǎ mà</b> slowly and clearly.</p>
+      <div class="row">
+        <select id="preset">
+          <option value="low">Lower voice (about 85–190 Hz)</option>
+          <option value="high">Higher voice (about 160–340 Hz)</option>
+          <option value="cal">Calibrated to my voice</option>
+        </select>
+        <button class="btn" id="calib">Calibrate with mā má mǎ mà</button>
+      </div>
+      <div class="status" id="calStatus"></div>
+      <h2>Model voice</h2>
+      <div class="row">
+        <label for="rate">Speed</label>
+        <input type="range" id="rate" min="0.5" max="1.1" step="0.05">
+        <span class="num" id="rateVal"></span>
+      </div>
+      <div class="status" id="voiceStatus"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+/* ---------- Data ---------- */
+const SYL = [
+ ["妈","mā",1,"mother"],["麻","má",2,"numb"],["马","mǎ",3,"horse"],["骂","mà",4,"to scold"],
+ ["八","bā",1,"eight"],["拔","bá",2,"to pull"],["把","bǎ",3,"to hold"],["爸","bà",4,"dad"],
+ ["衣","yī",1,"clothes"],["姨","yí",2,"aunt"],["椅","yǐ",3,"chair"],["亿","yì",4,"100 million"],
+ ["诗","shī",1,"poem"],["十","shí",2,"ten"],["史","shǐ",3,"history"],["是","shì",4,"to be"],
+ ["汤","tāng",1,"soup"],["糖","táng",2,"sugar"],["躺","tǎng",3,"to lie down"],["烫","tàng",4,"scalding"],
+ ["屋","wū",1,"house"],["无","wú",2,"without"],["五","wǔ",3,"five"],["雾","wù",4,"fog"],
+ ["飞","fēi",1,"to fly"],["肥","féi",2,"fat"],["匪","fěi",3,"bandit"],["费","fèi",4,"fee"],
+ ["温","wēn",1,"warm"],["文","wén",2,"writing"],["吻","wěn",3,"kiss"],["问","wèn",4,"to ask"],
+ ["七","qī",1,"seven"],["骑","qí",2,"to ride"],["起","qǐ",3,"to rise"],["气","qì",4,"air"],
+ ["书","shū",1,"book"],["鱼","yú",2,"fish"],["好","hǎo",3,"good"],["去","qù",4,"to go"]
+].map(([h,p,t,m])=>({han:[h],py:[p],tones:[t],meaning:m}));
+
+const WORDS = [
+ ["飞机","fēi jī",[1,1],"airplane"],["咖啡","kā fēi",[1,1],"coffee"],["春天","chūn tiān",[1,1],"spring"],
+ ["中国","zhōng guó",[1,2],"China"],["今年","jīn nián",[1,2],"this year"],
+ ["黑板","hēi bǎn",[1,3],"blackboard"],["音乐","yīn yuè",[1,4],"music"],["工作","gōng zuò",[1,4],"work"],
+ ["明天","míng tiān",[2,1],"tomorrow"],["回家","huí jiā",[2,1],"go home"],
+ ["学习","xué xí",[2,2],"to study"],["银行","yín háng",[2,2],"bank"],
+ ["苹果","píng guǒ",[2,3],"apple"],["牛奶","niú nǎi",[2,3],"milk"],["学校","xué xiào",[2,4],"school"],
+ ["北京","běi jīng",[3,1],"Beijing"],["老师","lǎo shī",[3,1],"teacher"],["手机","shǒu jī",[3,1],"mobile phone"],
+ ["美国","měi guó",[3,2],"USA"],["你好","nǐ hǎo",[3,3],"hello"],["水果","shuǐ guǒ",[3,3],"fruit"],
+ ["好看","hǎo kàn",[3,4],"good-looking"],["晚饭","wǎn fàn",[3,4],"dinner"],
+ ["汽车","qì chē",[4,1],"car"],["大学","dà xué",[4,2],"university"],["面条","miàn tiáo",[4,2],"noodles"],
+ ["电脑","diàn nǎo",[4,3],"computer"],["上海","shàng hǎi",[4,3],"Shanghai"],["汉语","hàn yǔ",[4,3],"Chinese language"],
+ ["再见","zài jiàn",[4,4],"goodbye"]
+].map(([h,p,t,m])=>({han:[...h],py:p.split(" "),tones:t,meaning:m}));
+
+/* Chao-scale target contours: [time 0..1, level 1..5] */
+const TPL = {
+  1:[[0,5],[1,5]],
+  2:[[0,3],[0.25,2.8],[1,5]],
+  3:[[0,2.2],[0.5,1],[1,4]],
+  "3h":[[0,2.2],[0.6,1],[1,1.1]],
+  4:[[0,5],[1,1]]
+};
+const TONE_NAME={1:"tone 1 (high, level)",2:"tone 2 (rising)",3:"tone 3 (dipping)",4:"tone 4 (falling)"};
+const PRESETS={low:[85,190],high:[160,340]};
+const FMIN=65, FMAX=500;
+
+/* ---------- Storage ---------- */
+const KEY="sisheng.v1";
+const defaults=()=>({preset:"low",cal:null,rate:0.75,filter:[1,2,3,4],
+  speak:{1:[],2:[],3:[],4:[]},conf:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],ear:{1:[],2:[],3:[],4:[]}});
+let ST=defaults();
+try{const raw=localStorage.getItem(KEY); if(raw) ST=Object.assign(defaults(),JSON.parse(raw));}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){}}
+function range(){ return ST.preset==="cal"&&ST.cal ? ST.cal : PRESETS[ST.preset]||PRESETS.low; }
+
+/* ---------- Helpers ---------- */
+const $=id=>document.getElementById(id);
+const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+const pct=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.max(0,Math.round(p*(s.length-1))))];};
+const mean=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const toneColor=t=>cssv("--t"+String(t)[0]);
+function hzToChao(f){const [lo,hi]=range();const r=Math.log2(hi/lo);return Math.max(0.3,Math.min(5.7,1+4*Math.log2(f/lo)/r));}
+function resample(arr,n){if(arr.length===1)return Array(n).fill(arr[0]);const o=[];for(let i=0;i<n;i++){const x=i*(arr.length-1)/(n-1);const a=Math.floor(x),b=Math.min(arr.length-1,a+1);o.push(arr[a]+(arr[b]-arr[a])*(x-a));}return o;}
+function tplAt(pts,x){for(let i=1;i<pts.length;i++){if(x<=pts[i][0]){const [x0,y0]=pts[i-1],[x1,y1]=pts[i];return y0+(y1-y0)*(x-x0)/(x1-x0);}}return pts[pts.length-1][1];}
+function tplSeries(key,n){return Array.from({length:n},(_,i)=>tplAt(TPL[key],i/(n-1)));}
+
+/* ---------- Pitch detection (McLeod NSDF) ---------- */
+function detectPitch(buf,sr){
+  const D=sr>30000?2:1, N=Math.floor(buf.length/D), x=new Float32Array(N);
+  let m=0; for(let i=0;i<N;i++){let s=0;for(let k=0;k<D;k++)s+=buf[i*D+k];x[i]=s/D;m+=x[i];}
+  m/=N; let rms=0; for(let i=0;i<N;i++){x[i]-=m;rms+=x[i]*x[i];} rms=Math.sqrt(rms/N);
+  if(rms<0.003) return {f:0,rms};
+  const fs=sr/D, minTau=Math.max(2,Math.floor(fs/FMAX)), maxTau=Math.min(Math.floor(fs/FMIN),N>>1), W=N-maxTau;
+  const nsdf=new Float32Array(maxTau+1);
+  for(let tau=1;tau<=maxTau;tau++){let acf=0,e=0;for(let i=0;i<W;i++){const a=x[i],b=x[i+tau];acf+=a*b;e+=a*a+b*b;}nsdf[tau]=e>0?2*acf/e:0;}
+  let tau=1; while(tau<maxTau&&nsdf[tau]>0)tau++;
+  const peaks=[]; let inPos=false,bT=-1,bV=-1;
+  for(;tau<maxTau;tau++){ if(nsdf[tau]>0){ if(!inPos){inPos=true;bV=-1;} if(nsdf[tau]>bV){bV=nsdf[tau];bT=tau;} } else if(inPos){inPos=false;peaks.push(bT);} }
+  if(inPos&&bT>0)peaks.push(bT);
+  if(!peaks.length) return {f:0,rms};
+  const mx=Math.max(...peaks.map(t=>nsdf[t]));
+  const T=peaks.find(t=>nsdf[t]>=0.88*mx);
+  if(nsdf[T]<0.6||T<minTau) return {f:0,rms};
+  const a=nsdf[T-1],b=nsdf[T],c=nsdf[T+1],den=a-2*b+c,sh=den?0.5*(a-c)/den:0;
+  return {f:fs/(T+sh),rms};
+}
+
+/* ---------- Microphone + recording ---------- */
+const MIC={ctx:null,an:null,buf:null,stop:false,busy:false};
+async function ensureMic(){
+  if(MIC.an){ if(MIC.ctx.state==="suspended") await MIC.ctx.resume(); return; }
+  if(!navigator.mediaDevices?.getUserMedia) throw new Error("This browser can't reach the microphone here. Open the app from http://localhost in Chrome, Edge or Safari.");
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  MIC.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const src=MIC.ctx.createMediaStreamSource(stream);
+  MIC.an=MIC.ctx.createAnalyser(); MIC.an.fftSize=2048; src.connect(MIC.an);
+  MIC.buf=new Float32Array(2048);
+}
+function record({maxMs=3500,silenceMs=550,onFrame}={}){
+  return new Promise(resolve=>{
+    MIC.stop=false; const frames=[], noise=[]; const t0=performance.now();
+    let thr=null, started=false, last=0;
+    const id=setInterval(()=>{
+      const now=performance.now()-t0;
+      MIC.an.getFloatTimeDomainData(MIC.buf);
+      const p=detectPitch(MIC.buf,MIC.ctx.sampleRate);
+      if(now<160){noise.push(p.rms);return;}
+      if(thr===null) thr=Math.max(0.006,median(noise)*3);
+      const v=p.f>0&&p.rms>thr;
+      frames.push({t:now,f:v?p.f:0,rms:p.rms});
+      if(v){started=true;last=now;}
+      onFrame&&onFrame(frames);
+      if((started&&now-last>silenceMs)||now>maxMs||MIC.stop){clearInterval(id);resolve({frames,started});}
+    },15);
+  });
+}
+
+/* ---------- Analysis ---------- */
+function clean(frames){
+  const a=frames.findIndex(x=>x.f>0); if(a<0) return null;
+  let b=frames.length-1; while(b>a&&!(frames[b].f>0))b--;
+  const fr=frames.slice(a,b+1).map(x=>({...x}));
+  const med=median(fr.filter(x=>x.f>0).map(x=>x.f));
+  fr.forEach(x=>{if(x.f>0){if(x.f>med*1.75)x.f/=2;else if(x.f<med*0.58)x.f*=2;}});
+  // drop voiced blips shorter than 3 frames
+  let i=0; while(i<fr.length){ if(fr[i].f>0){let j=i;while(j<fr.length&&fr[j].f>0)j++; if(j-i<3)for(let k=i;k<j;k++)fr[k].f=0; i=j;} else i++; }
+  // 5-point median filter within voiced runs
+  const out=fr.map((x,k)=>{ if(!(x.f>0))return x; const w=[];for(let d=-2;d<=2;d++){const y=fr[k+d];if(y&&y.f>0)w.push(y.f);} return {...x,f:median(w)}; });
+  return out.some(x=>x.f>0)?out:null;
+}
+function segment(fr,n){
+  if(n===1) return [fr];
+  const runs=[]; let cur=null;
+  fr.forEach((x,i)=>{ if(x.f>0){ if(!cur){cur={s:i,e:i};runs.push(cur);} else cur.e=i; } else cur=null; });
+  let split=-1,best=1;
+  for(let k=0;k<runs.length-1;k++){const gs=runs[k].e+1,ge=runs[k+1].s,pos=(gs+ge)/2/fr.length; if(pos>0.2&&pos<0.8&&ge-gs>best){best=ge-gs;split=Math.round((gs+ge)/2);}}
+  if(split<0){ const lo=Math.max(1,Math.floor(fr.length*0.3)),hi=Math.min(fr.length-2,Math.ceil(fr.length*0.7)); let m=Infinity;
+    for(let i=lo;i<=hi;i++){const r=fr[i-1].rms+fr[i].rms+fr[i+1].rms; if(r<m){m=r;split=i;}} }
+  if(split<0) split=fr.length>>1;
+  return [fr.slice(0,split),fr.slice(split)];
+}
+function sylContour(seg){
+  let v=seg.filter(x=>x.f>0); if(v.length<5) return null;
+  const s=Math.floor(v.length*0.1), e=v.length-Math.floor(v.length*0.05);
+  v=v.slice(s,e); if(v.length<4) return null;
+  return {chao:v.map(x=>hzToChao(x.f)),t0:v[0].t,t1:v[v.length-1].t,pts:v};
+}
+function distance(u,key){
+  const n=24, a=resample(u,n), b=tplSeries(key,n), ma=mean(a), mb=mean(b);
+  let s=0; for(let i=0;i<n;i++){const d=(a[i]-ma)-(b[i]-mb); s+=d*d;}
+  return Math.sqrt(s/n)+0.35*Math.abs(ma-mb);
+}
+function judge(u,target){
+  const dist=distance(u,target);
+  const score=Math.round(100*Math.exp(-dist*dist/1.8));
+  const d={1:distance(u,1),2:distance(u,2),3:Math.min(distance(u,3),distance(u,"3h")),4:distance(u,4)};
+  const heard=+Object.keys(d).reduce((a,b)=>d[a]<=d[b]?a:b);
+  return {score,heard,hint:hint(u,target,heard)};
+}
+function hint(u,target,heard){
+  const n=u.length, q=Math.max(1,Math.round(n*0.2));
+  const start=mean(u.slice(0,q)), end=mean(u.slice(-q)), mn=Math.min(...u), mx=Math.max(...u);
+  const minPos=u.indexOf(mn)/(n-1), avg=mean(u);
+  const base=String(target)[0], tips=[];
+  if(base==="1"){
+    if(mx-mn>1.2) tips.push(`Hold it level. Your pitch moved about ${(mx-mn).toFixed(1)} levels.`);
+    if(avg<3.8) tips.push("Pitch it higher. Tone 1 sits near the top of your range, like singing one high note.");
+  } else if(base==="2"){
+    if(end-start<1.2) tips.push("Rise more: start in the middle and finish high, like a surprised “huh?”");
+    else if(end<4) tips.push("Finish higher at the end.");
+    if(minPos>0.45&&start-mn>0.6) tips.push("The dip lasts too long, which drifts toward tone 3. Start rising sooner.");
+  } else if(target==="3h"){
+    if(mn>1.8) tips.push("Go low and stay low. Before another syllable, tone 3 is a short low dip (half third tone).");
+    if(end-mn>1.5) tips.push("Don't rise back up here. Save the rise for when tone 3 ends a phrase.");
+  } else if(base==="3"){
+    if(mn>1.8) tips.push("Dip lower in the middle. Tone 3 drops to the bottom of your range, even into a creak.");
+    if(end-mn<1) tips.push("On its own, let it come back up at the end (2-1-4).");
+    if(minPos<0.15) tips.push("Start a little higher, then dip.");
+  } else if(base==="4"){
+    if(start-end<2) tips.push("Fall harder: start high and drop fast, like a firm “No!”");
+    if(start<4) tips.push("Start higher. Tone 4 begins at the top.");
+  }
+  if(+base!==heard) tips.unshift(`This sounded closest to ${TONE_NAME[heard]}.`);
+  if(!tips.length) tips.push("Good contour. Repeat it a few times to lock it in.");
+  return tips.join(" ");
+}
+function surfaceTargets(tones){
+  if(tones.length===1) return [tones[0]];
+  const [a,b]=tones;
+  if(a===3&&b===3) return [2,3];
+  if(a===3) return ["3h",b];
+  return [a,b];
+}
+
+/* ---------- Chart ---------- */
+const cv=$("cv"), g=cv.getContext("2d");
+let lastDraw=null;
+function sizeCanvas(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);g.setTransform(d,0,0,d,0,0);return r;}
+function drawChart(opts){
+  lastDraw=opts; const r=sizeCanvas(), W=r.width, H=r.height, L=30, R=12, T=14, B=14;
+  const y=c=>T+(H-T-B)*(5.5-c)/5; g.clearRect(0,0,W,H);
+  g.font="11px "+cssv("--f-mono"); g.textBaseline="middle";
+  for(let lv=1;lv<=5;lv++){g.strokeStyle=cssv("--line");g.lineWidth=1;g.beginPath();g.moveTo(L,y(lv));g.lineTo(W-R,y(lv));g.stroke();g.fillStyle=cssv("--muted");g.fillText(lv,10,y(lv));}
+  const {targets=[],spans=null,frames=null,tmax=null}=opts||{};
+  const n=targets.length; if(!n&&!frames) return;
+  // time mapping
+  let t0=0,t1=tmax||1;
+  if(frames&&frames.length&&!tmax){t0=frames[0].t;t1=frames[frames.length-1].t;if(t1-t0<100)t1=t0+100;}
+  const x=t=>L+(W-L-R)*(t-t0)/(t1-t0);
+  // targets
+  targets.forEach((tk,i)=>{
+    let xa,xb; if(spans&&spans[i]){xa=x(spans[i][0]);xb=x(spans[i][1]);} else {const gap=n>1?16:0; xa=L+(W-L-R)*i/n+(i?gap/2:0); xb=L+(W-L-R)*(i+1)/n-(i<n-1?gap/2:0);}
+    g.strokeStyle=toneColor(tk); g.globalAlpha=.28; g.lineWidth=14; g.lineCap="round"; g.lineJoin="round"; g.beginPath();
+    for(let k=0;k<=30;k++){const px=xa+(xb-xa)*k/30, py=y(tplAt(TPL[tk],k/30)); k?g.lineTo(px,py):g.moveTo(px,py);} g.stroke(); g.globalAlpha=1;
+  });
+  // user pitch
+  if(frames){ g.strokeStyle=cssv("--you"); g.lineWidth=2.5; g.lineCap="round"; g.beginPath(); let pen=false;
+    frames.forEach(fm=>{ if(fm.f>0){const px=x(fm.t),py=y(hzToChao(fm.f)); pen?g.lineTo(px,py):g.moveTo(px,py); pen=true;} else pen=false; }); g.stroke(); }
+}
+addEventListener("resize",()=>lastDraw&&drawChart(lastDraw));
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>lastDraw&&drawChart(lastDraw));
+
+/* ---------- TTS ---------- */
+let zhVoice=null;
+function pickVoice(){const vs=speechSynthesis.getVoices();zhVoice=vs.find(v=>/zh[-_]CN/i.test(v.lang))||vs.find(v=>/^zh/i.test(v.lang))||null;
+  $("voiceStatus").textContent=zhVoice?`Using voice: ${zhVoice.name} (${zhVoice.lang})`:"No Chinese voice found. On macOS: System Settings → Accessibility → Spoken Content → System voice → Manage Voices → add Chinese (Mainland China).";}
+if("speechSynthesis" in window){speechSynthesis.onvoiceschanged=pickVoice;pickVoice();}
+function speak(text){ if(!("speechSynthesis" in window))return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang="zh-CN"; if(zhVoice)u.voice=zhVoice; u.rate=ST.rate; speechSynthesis.speak(u); }
+
+/* ---------- Practice ---------- */
+let mode="syl", item=null;
+function avgScore(t){const a=ST.speak[t].slice(-20);return a.length?mean(a):50;}
+function pick(){
+  let pool=mode==="syl"?SYL.filter(s=>ST.filter.includes(s.tones[0])):WORDS;
+  if(!pool.length) pool=SYL;
+  const w=pool.map(it=>{ if(it===item) return 0.01; return mean(it.tones.map(t=>1+2*(1-avgScore(t)/100))); });
+  let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i];} return pool[0];
+}
+function showItem(){
+  item=pick();
+  $("han").innerHTML=""; item.han.forEach((h,i)=>{const s=document.createElement("i");s.textContent=h;s.style.color=toneColor(item.tones[i]);$("han").appendChild(s);});
+  $("py").innerHTML=""; item.py.forEach((p,i)=>{const s=document.createElement("span");s.textContent=p;s.style.color=toneColor(item.tones[i]);$("py").appendChild(s);});
+  $("meaning").textContent=item.meaning;
+  const tg=surfaceTargets(item.tones);
+  $("chips").innerHTML="";
+  tg.forEach((t,i)=>{const c=document.createElement("span");c.className="chip c"+String(t)[0];
+    c.textContent=t==="3h"?"3 → half-3 (21)":(item.tones[i]!==t?`${item.tones[i]} → ${t} (sandhi)`:`tone ${t}`);$("chips").appendChild(c);});
+  $("lgTarget").style.background=toneColor(tg[0]);
+  $("results").innerHTML="";
+  $("status").className="status";
+  $("status").textContent=item.tones.length>1?"Say the whole word once, then pause.":"Press Record, say the syllable once, then pause. Recording stops on its own.";
+  drawChart({targets:tg});
+}
+async function doRecord(){
+  if(MIC.busy){MIC.stop=true;return;}
+  const st=$("status"); st.className="status";
+  try{await ensureMic();}catch(e){st.className="status err";st.textContent=e.name==="NotAllowedError"?"Microphone access was blocked. Allow it in the browser's address bar, then try again.":(e.message||String(e));return;}
+  speechSynthesis.cancel();
+  MIC.busy=true; $("rec").classList.add("on"); $("recLabel").textContent="Stop"; st.textContent="Listening…";
+  const tg=surfaceTargets(item.tones), maxMs=item.tones.length>1?4000:3000;
+  const {frames,started}=await record({maxMs,silenceMs:550,onFrame:fr=>drawChart({targets:tg,frames:fr,tmax:maxMs})});
+  MIC.busy=false; $("rec").classList.remove("on"); $("recLabel").textContent="Record";
+  if(!started){st.className="status err";st.textContent="No voice detected. Move closer to the mic or speak a little louder.";drawChart({targets:tg});return;}
+  const fr=clean(frames); if(!fr){st.className="status err";st.textContent="Couldn't find a clear pitch. Try again, holding the vowel a bit longer.";return;}
+  const segs=segment(fr,tg.length), out=[], spans=[];
+  for(let i=0;i<tg.length;i++){
+    const c=sylContour(segs[i]);
+    if(!c){out.push(null);spans.push(null);continue;}
+    spans.push([c.t0,c.t1]);
+    const j=judge(c.chao,tg[i]); out.push(j);
+    const base=+String(tg[i])[0];
+    ST.speak[base].push(j.score); if(ST.speak[base].length>60)ST.speak[base].shift();
+    ST.conf[base-1][j.heard-1]++;
+  }
+  save();
+  drawChart({targets:tg,spans:spans.every(Boolean)?spans:null,frames:fr});
+  renderResults(out,tg);
+  const ok=out.filter(Boolean); st.textContent=ok.length?(mean(ok.map(o=>o.score))>=75?"Nice. Press N for the next one, or record again.":"Compare your line to the coloured band, then try again."):"That was too short to judge. Hold each vowel a little longer.";
+}
+function renderResults(out,tg){
+  const box=$("results"); box.innerHTML="";
+  out.forEach((o,i)=>{
+    const d=document.createElement("div"); d.className="res";
+    const sc=document.createElement("div"); sc.className="score";
+    const body=document.createElement("div");
+    const lab=item.han[i]+" "+item.py[i];
+    if(!o){sc.textContent="–";sc.innerHTML+="<small>no data</small>";body.innerHTML="<p></p>";body.firstChild.textContent=`${lab}: too short to measure.`;}
+    else{
+      sc.textContent=o.score; sc.style.color=o.score>=80?cssv("--good"):o.score>=60?cssv("--ok"):cssv("--bad");
+      const sm=document.createElement("small");sm.textContent="score";sc.appendChild(sm);
+      const h=document.createElement("div");h.className="heard";h.textContent=`${lab} · sounded like tone ${o.heard}`;
+      const p=document.createElement("p");p.textContent=o.hint; body.append(h,p);
+    }
+    d.append(sc,body); box.appendChild(d);
+  });
+}
+
+/* ---------- Ear training ---------- */
+let earItem=null, earDone=false, earSession={n:0,ok:0};
+function miniSvg(t){const pts=Array.from({length:16},(_,i)=>{const x=4+56*i/15,y=4+32*(5.5-tplAt(TPL[t],i/15))/5;return x.toFixed(1)+","+y.toFixed(1);}).join(" ");
+  return `<svg viewBox="0 0 64 40" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--t${t})" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;}
+function buildEar(){const gEl=$("earGrid");gEl.innerHTML="";[1,2,3,4].forEach(t=>{const b=document.createElement("button");b.className="earbtn";b.dataset.t=t;b.innerHTML=miniSvg(t)+`<span>Tone ${t}</span>`;b.onclick=()=>earAnswer(t);gEl.appendChild(b);});}
+function earNext(){
+  const pool=SYL.filter(s=>ST.filter.includes(s.tones[0]));
+  let it; do{it=pool[Math.floor(Math.random()*pool.length)];}while(pool.length>1&&it===earItem);
+  earItem=it; earDone=false; $("earReveal").textContent="";
+  document.querySelectorAll(".earbtn").forEach(b=>b.classList.remove("right","wrong"));
+  speak(earItem.han[0]);
+}
+function earAnswer(t){
+  if(!earItem||earDone) return; earDone=true;
+  const right=earItem.tones[0];
+  document.querySelector(`.earbtn[data-t="${right}"]`).classList.add("right");
+  if(t!==right) document.querySelector(`.earbtn[data-t="${t}"]`).classList.add("wrong");
+  ST.ear[right].push(t===right?1:0); if(ST.ear[right].length>60)ST.ear[right].shift(); save();
+  earSession.n++; if(t===right)earSession.ok++;
+  $("earScore").textContent=`This session: ${earSession.ok} / ${earSession.n}`;
+  $("earReveal").textContent=`${earItem.han[0]} ${earItem.py[0]} (${earItem.meaning}), tone ${right}. ${t===right?"Correct.":"Play it again and listen for the "+["","flat, high","rising","low dip","sharp fall"][right]+" shape."}`;
+}
+
+/* ---------- Progress ---------- */
+function bar(label,val,color,txt){const r=document.createElement("div");r.className="bar";
+  r.innerHTML=`<span></span><div class="track"><div class="fill"></div></div><span class="num"></span>`;
+  r.children[0].textContent=label; const f=r.querySelector(".fill"); f.style.width=Math.max(0,Math.min(100,val))+"%"; f.style.background=color; r.children[2].textContent=txt; return r;}
+function renderProgress(){
+  const sb=$("speakBars"), eb=$("earBars"); sb.innerHTML=""; eb.innerHTML="";
+  [1,2,3,4].forEach(t=>{
+    const a=ST.speak[t].slice(-20); sb.appendChild(bar("Tone "+t,a.length?mean(a):0,toneColor(t),a.length?`${Math.round(mean(a))} · ${ST.speak[t].length} tries`:"no tries yet"));
+    const e=ST.ear[t].slice(-20); eb.appendChild(bar("Tone "+t,e.length?100*mean(e):0,toneColor(t),e.length?`${Math.round(100*mean(e))}% · ${ST.ear[t].length}`:"no tries yet"));
+  });
+  const tb=$("confusion"); let h="<tr><th>aimed \\ heard</th><th>1</th><th>2</th><th>3</th><th>4</th></tr>";
+  ST.conf.forEach((row,i)=>{const tot=row.reduce((a,b)=>a+b,0);h+=`<tr><th style="color:var(--t${i+1})">${i+1}</th>`+row.map((v,j)=>`<td style="${i===j?"font-weight:600":""}">${tot?Math.round(100*v/tot)+"%":"–"}</td>`).join("")+"</tr>";});
+  tb.innerHTML=h;
+}
+let resetArmed=false;
+$("reset").onclick=()=>{ if(!resetArmed){resetArmed=true;$("reset").textContent="Click again to erase all scores";$("resetMsg").textContent="Your voice calibration is kept.";setTimeout(()=>{resetArmed=false;$("reset").textContent="Reset all progress";$("resetMsg").textContent="";},4000);return;}
+  const d=defaults(); ST.speak=d.speak; ST.conf=d.conf; ST.ear=d.ear; save(); resetArmed=false; $("reset").textContent="Reset all progress"; $("resetMsg").textContent="Progress cleared."; renderProgress(); };
+
+/* ---------- Setup ---------- */
+$("preset").value=ST.preset; $("rate").value=ST.rate; $("rateVal").textContent=ST.rate+"×";
+function calText(){const [lo,hi]=range();$("calStatus").textContent=`Current range: ${Math.round(lo)}–${Math.round(hi)} Hz`+(ST.cal?` · calibrated range ${Math.round(ST.cal[0])}–${Math.round(ST.cal[1])} Hz saved`:"");}
+calText();
+$("preset").onchange=e=>{ if(e.target.value==="cal"&&!ST.cal){e.target.value=ST.preset;$("calStatus").textContent="Calibrate first, then this option is used automatically.";return;} ST.preset=e.target.value;save();calText(); };
+$("rate").oninput=e=>{ST.rate=+e.target.value;$("rateVal").textContent=ST.rate+"×";save();};
+$("calib").onclick=async()=>{
+  const s=$("calStatus"); if(MIC.busy){MIC.stop=true;return;}
+  try{await ensureMic();}catch(e){s.textContent="Microphone access was blocked.";return;}
+  MIC.busy=true; $("calib").textContent="Stop"; s.textContent="Listening… read mā má mǎ mà slowly, then pause.";
+  const {frames}=await record({maxMs:7000,silenceMs:1100});
+  MIC.busy=false; $("calib").textContent="Calibrate with mā má mǎ mà";
+  const fr=clean(frames), v=fr?fr.filter(x=>x.f>0).map(x=>x.f):[];
+  if(v.length<30){s.textContent="Not enough voice to calibrate. Try again a bit louder and slower.";return;}
+  let lo=pct(v,0.05)*0.97, hi=pct(v,0.95)*1.03;
+  if(hi/lo<1.45){const c=Math.sqrt(lo*hi);lo=c/1.25;hi=c*1.25;}
+  ST.cal=[lo,hi]; ST.preset="cal"; $("preset").value="cal"; save(); calText();
+};
+
+/* ---------- Tabs + keys ---------- */
+function setTab(t){
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));
+  $("practice").hidden=!(t==="syl"||t==="word"); $("ear").hidden=t!=="ear"; $("prog").hidden=t!=="prog"; $("set").hidden=t!=="set";
+  $("filters").hidden=t!=="syl";
+  if(t==="syl"||t==="word"){ if(mode!==t||!item){mode=t;showItem();} else drawChart(lastDraw); }
+  if(t==="prog") renderProgress();
+  if(t==="ear"&&!$("earGrid").children.length) buildEar();
+  window.currentTab=t;
+}
+window.currentTab="syl";
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+document.querySelectorAll(".tog").forEach(b=>{
+  b.setAttribute("aria-pressed",ST.filter.includes(+b.dataset.t));
+  b.onclick=()=>{const t=+b.dataset.t; let f=ST.filter.includes(t)?ST.filter.filter(x=>x!==t):[...ST.filter,t]; if(!f.length)return; ST.filter=f.sort(); save();
+    document.querySelectorAll(".tog").forEach(x=>x.setAttribute("aria-pressed",ST.filter.includes(+x.dataset.t))); if(!ST.filter.includes(item.tones[0]))showItem();};
+});
+$("listen").onclick=()=>speak(item.han.join(""));
+$("rec").onclick=doRecord;
+$("next").onclick=showItem;
+$("earPlay").onclick=()=>{ if(!earItem) earNext(); else speak(earItem.han[0]); };
+$("earNext").onclick=earNext;
+addEventListener("keydown",e=>{
+  if(e.target.matches("input,select,textarea")||e.metaKey||e.ctrlKey||e.altKey) return;
+  const t=window.currentTab, k=e.key.toLowerCase();
+  if(t==="syl"||t==="word"){ if(e.code==="Space"){e.preventDefault();doRecord();} else if(k==="n")showItem(); else if(k==="l")speak(item.han.join("")); }
+  else if(t==="ear"){ if(k==="n")earNext(); else if(e.code==="Space"){e.preventDefault();$("earPlay").click();} else if("1234".includes(k)&&k.length===1)earAnswer(+k); }
+});
+showItem();
+</script>
+</body>
+</html>
