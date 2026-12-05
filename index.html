@@ -52,6 +52,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 14px var(--f-ui);padding:10px 16px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
 .btn:hover{background:var(--soft)}
 .btn kbd{font:11px var(--f-mono);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+@media (hover:none) and (pointer:coarse){kbd,.keyhint{display:none}}
 .rec{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:12px 22px;font-size:15px}
 .rec:hover{background:var(--ink);opacity:.9}
 .rec .dot{width:10px;height:10px;border-radius:50%;background:var(--t1)}
@@ -150,7 +151,7 @@ select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background
   <!-- Ear training -->
   <section id="ear" class="panel" hidden>
     <h2>Which tone did you hear?</h2>
-    <p class="hint">Hearing tones clearly comes before saying them. Play the syllable, then pick its tone. Keys 1–4 answer, N moves on.</p>
+    <p class="hint">Hearing tones clearly comes before saying them. Play the syllable, then pick its tone.<span class="keyhint"> Keys 1–4 answer, N moves on.</span></p>
     <div class="controls">
       <button class="btn rec" id="earPlay">▶ Play</button>
       <button class="btn" id="earNext">Next <kbd>N</kbd></button>
