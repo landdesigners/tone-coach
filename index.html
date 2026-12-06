@@ -223,6 +223,7 @@ select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background
         <span class="num" id="rateVal"></span>
       </div>
       <div class="status" id="voiceStatus"></div>
+      <p class="hint" style="margin:0">Recordings from <a href="https://github.com/hugolpz/audio-cmn" target="_blank" rel="noopener">audio-cmn</a> by Hugo Lopez. Syllables spoken by Chen Wang (CC BY-SA), words spoken by Yue Tan (<a href="https://creativecommons.org/licenses/by-sa/3.0/us/" target="_blank" rel="noopener">CC BY-SA 3.0 US</a>). Files renamed, audio unchanged.</p>
     </div>
   </section>
 </div>
@@ -258,13 +259,16 @@ const WORDS = [
  ["再见","zài jiàn",[4,4],"goodbye"]
 ].map(([h,p,t,m])=>({han:[...h],py:p.split(" "),tones:t,meaning:m}));
 
-/* Chao-scale target contours: [time 0..1, level 1..5] */
+/* Chao-scale target contours: [time 0..1, level 1..5].
+   Tones 2 and 4 are set to how they measure in native recordings (audio-cmn),
+   not the textbook 35 / 51: the end of a tone-4 fall usually turns creaky and
+   can't be pitch-tracked, so the measurable fall is about 5 to 2.5. */
 const TPL = {
   1:[[0,5],[1,5]],
-  2:[[0,3],[0.25,2.8],[1,5]],
+  2:[[0,2.6],[0.3,2.5],[1,4.6]],
   3:[[0,2.2],[0.5,1],[1,4]],
   "3h":[[0,2.2],[0.6,1],[1,1.1]],
-  4:[[0,5],[1,1]]
+  4:[[0,5],[1,2.5]]
 };
 const TONE_NAME={1:"tone 1 (high, level)",2:"tone 2 (rising)",3:"tone 3 (dipping)",4:"tone 4 (falling)"};
 const PRESETS={low:[85,190],high:[160,340]};
@@ -347,8 +351,22 @@ function clean(frames){
   const a=frames.findIndex(x=>x.f>0); if(a<0) return null;
   let b=frames.length-1; while(b>a&&!(frames[b].f>0))b--;
   const fr=frames.slice(a,b+1).map(x=>({...x}));
+  // Octave-error repair. Within one voiced stretch real pitch can't jump half an octave
+  // between 15 ms frames, so each frame takes whichever of f, f/2, 2f is closest to its
+  // neighbour, working outwards from the stretch's steadiest frame. Each stretch is
+  // anchored separately, so a real jump across a consonant (tone 4 then tone 1) survives.
   const med=median(fr.filter(x=>x.f>0).map(x=>x.f));
-  fr.forEach(x=>{if(x.f>0){if(x.f>med*1.75)x.f/=2;else if(x.f<med*0.58)x.f*=2;}});
+  const near=(f,ref)=>Math.abs(Math.log2(f/ref))<=0.6?f:[f,f/2,f*2].reduce((a,b)=>Math.abs(Math.log2(b/ref))<Math.abs(Math.log2(a/ref))?b:a);
+  let r0=0;
+  while(r0<fr.length){
+    if(!(fr[r0].f>0)){r0++;continue;}
+    let r1=r0; while(r1<fr.length&&fr[r1].f>0) r1++;
+    let a=r0; for(let k=r0;k<r1;k++) if(Math.abs(Math.log2(fr[k].f/med))<Math.abs(Math.log2(fr[a].f/med))) a=k;
+    if(fr[a].f>med*1.75||fr[a].f<med*0.58) fr[a].f=near(fr[a].f,med);
+    for(let k=a+1;k<r1;k++) fr[k].f=near(fr[k].f,fr[k-1].f);
+    for(let k=a-1;k>=r0;k--) fr[k].f=near(fr[k].f,fr[k+1].f);
+    r0=r1;
+  }
   // drop voiced blips shorter than 3 frames
   let i=0; while(i<fr.length){ if(fr[i].f>0){let j=i;while(j<fr.length&&fr[j].f>0)j++; if(j-i<3)for(let k=i;k<j;k++)fr[k].f=0; i=j;} else i++; }
   // 5-point median filter within voiced runs
@@ -367,9 +385,9 @@ function segment(fr,n){
   return [fr.slice(0,split),fr.slice(split)];
 }
 function sylContour(seg){
-  let v=seg.filter(x=>x.f>0); if(v.length<5) return null;
+  let v=seg.filter(x=>x.f>0); if(v.length<4) return null;
   const s=Math.floor(v.length*0.1), e=v.length-Math.floor(v.length*0.05);
-  v=v.slice(s,e); if(v.length<4) return null;
+  v=v.slice(s,e); if(v.length<3) return null;
   return {chao:v.map(x=>hzToChao(x.f)),t0:v[0].t,t1:v[v.length-1].t,pts:v};
 }
 function distance(u,key){
@@ -404,7 +422,7 @@ function hint(u,target,heard){
     if(end-mn<1) tips.push("On its own, let it come back up at the end (2-1-4).");
     if(minPos<0.15) tips.push("Start a little higher, then dip.");
   } else if(base==="4"){
-    if(start-end<2) tips.push("Fall harder: start high and drop fast, like a firm “No!”");
+    if(start-end<1.5) tips.push("Fall harder: start high and drop fast, like a firm “No!”");
     if(start<4) tips.push("Start higher. Tone 4 begins at the top.");
   }
   if(+base!==heard) tips.unshift(`This sounded closest to ${TONE_NAME[heard]}.`);
@@ -450,8 +468,26 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>lastD
 /* ---------- TTS ---------- */
 let zhVoice=null;
 function pickVoice(){const vs=speechSynthesis.getVoices();zhVoice=vs.find(v=>/zh[-_]CN/i.test(v.lang))||vs.find(v=>/^zh/i.test(v.lang))||null;
-  $("voiceStatus").textContent=zhVoice?`Using voice: ${zhVoice.name} (${zhVoice.lang})`:"No Chinese voice found. On macOS: System Settings → Accessibility → Spoken Content → System voice → Manage Voices → add Chinese (Mainland China).";}
+  $("voiceStatus").textContent="Native recordings play for every syllable and 23 of the 30 words. The rest use your device's voice: "+(zhVoice?`${zhVoice.name} (${zhVoice.lang}).`:"none found. To add one, install a Chinese (Mainland China) voice in your device's spoken-content or text-to-speech settings.");}
 if("speechSynthesis" in window){speechSynthesis.onvoiceschanged=pickVoice;pickVoice();}
+/* ---------- Native recordings (audio-cmn, CC BY-SA; see audio/CREDITS.md) ---------- */
+const WORD_AUDIO=new Set("fei1ji1 ka1fei1 chun1tian1 jin1nian2 hei1ban3 yin1yue4 gong1zuo4 ming2tian1 xue2xi2 yin2hang2 ping2guo3 niu2nai3 xue2xiao4 lao3shi1 mei3guo2 shui3guo3 hao3kan4 wan3fan4 qi4che1 da4xue2 dian4nao3 han4yu3 zai4jian4".split(" "));
+const numPinyin=(p,t)=>p.normalize("NFD").replace(/[̀-ͯ]/g,"")+t;
+function audioUrl(it){
+  const key=it.py.map((p,i)=>numPinyin(p,it.tones[i])).join("");
+  if(it.tones.length===1) return `audio/syl/${key}.mp3`;
+  return WORD_AUDIO.has(key)?`audio/words/${key}.mp3`:null;
+}
+let player=null;
+function stopAudio(){ if(player){player.pause();player=null;} if("speechSynthesis" in window)speechSynthesis.cancel(); }
+function playItem(it){
+  stopAudio();
+  const url=audioUrl(it), text=it.han.join("");
+  if(!url){ speak(text); return; }
+  player=new Audio(url); player.preservesPitch=true;
+  player.playbackRate=Math.min(1.3,Math.max(0.6,ST.rate/0.75));
+  player.play().catch(()=>speak(text));
+}
 function speak(text){ if(!("speechSynthesis" in window))return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang="zh-CN"; if(zhVoice)u.voice=zhVoice; u.rate=ST.rate; speechSynthesis.speak(u); }
 
 /* ---------- Word check (browser speech recognition) ---------- */
@@ -527,7 +563,7 @@ async function doRecord(){
   if(MIC.busy){MIC.stop=true;return;}
   const st=$("status"); st.className="status";
   try{await ensureMic();}catch(e){st.className="status err";st.textContent=e.name==="NotAllowedError"?"Microphone access was blocked. Allow it in the browser's address bar, then try again.":(e.message||String(e));return;}
-  speechSynthesis.cancel();
+  stopAudio();
   const it=item, asr=startASR(); $("wordcheck").hidden=true;
   MIC.busy=true; $("rec").classList.add("on"); $("recLabel").textContent="Stop"; st.textContent="Listening…";
   const tg=surfaceTargets(item.tones), maxMs=item.tones.length>1?4000:3000;
@@ -579,7 +615,7 @@ function earNext(){
   let it; do{it=pool[Math.floor(Math.random()*pool.length)];}while(pool.length>1&&it===earItem);
   earItem=it; earDone=false; $("earReveal").textContent="";
   document.querySelectorAll(".earbtn").forEach(b=>b.classList.remove("right","wrong"));
-  speak(earItem.han[0]);
+  playItem(earItem);
 }
 function earAnswer(t){
   if(!earItem||earDone) return; earDone=true;
@@ -666,15 +702,15 @@ document.querySelectorAll(".tog").forEach(b=>{
   b.onclick=()=>{const t=+b.dataset.t; let f=ST.filter.includes(t)?ST.filter.filter(x=>x!==t):[...ST.filter,t]; if(!f.length)return; ST.filter=f.sort(); save();
     document.querySelectorAll(".tog").forEach(x=>x.setAttribute("aria-pressed",ST.filter.includes(+x.dataset.t))); if(!ST.filter.includes(item.tones[0]))showItem();};
 });
-$("listen").onclick=()=>speak(item.han.join(""));
+$("listen").onclick=()=>playItem(item);
 $("rec").onclick=doRecord;
 $("next").onclick=showItem;
-$("earPlay").onclick=()=>{ if(!earItem) earNext(); else speak(earItem.han[0]); };
+$("earPlay").onclick=()=>{ if(!earItem) earNext(); else playItem(earItem); };
 $("earNext").onclick=earNext;
 addEventListener("keydown",e=>{
   if(e.target.matches("input,select,textarea")||e.metaKey||e.ctrlKey||e.altKey) return;
   const t=window.currentTab, k=e.key.toLowerCase();
-  if(t==="syl"||t==="word"){ if(e.code==="Space"){e.preventDefault();doRecord();} else if(k==="n")showItem(); else if(k==="l")speak(item.han.join("")); }
+  if(t==="syl"||t==="word"){ if(e.code==="Space"){e.preventDefault();doRecord();} else if(k==="n")showItem(); else if(k==="l")playItem(item); }
   else if(t==="ear"){ if(k==="n")earNext(); else if(e.code==="Space"){e.preventDefault();$("earPlay").click();} else if("1234".includes(k)&&k.length===1)earAnswer(+k); }
 });
 showItem();
